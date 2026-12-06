@@ -69,4 +69,5 @@ export interface OutreachSendResponse {
   status: string;
   job_id: string;
   recipient: string;
+  attachment?: string | null;
 }

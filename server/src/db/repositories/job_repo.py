@@ -63,10 +63,10 @@ class JobRepository:
         status: JobStatus = "new",
         matched_skills: list[str] | None = None,
         missing_skills: list[str] | None = None,
-    ) -> None:
+    ) -> JobStatus:
         """Associate a job with a user without overwriting an existing user status."""
         now = datetime.now(UTC)
-        self._user_jobs.update_one(
+        doc = self._user_jobs.find_one_and_update(
             {"user_id": user_id, "job_id": job_id},
             {
                 "$set": {
@@ -78,7 +78,9 @@ class JobRepository:
                 "$setOnInsert": {"status": status, "created_at": now},
             },
             upsert=True,
+            return_document=ReturnDocument.AFTER,
         )
+        return (doc or {}).get("status", status)
 
     def update_user_job_status(self, user_id: str, job_id: str, status: JobStatus) -> bool:
         """Update a user's tracking status for a specific job."""

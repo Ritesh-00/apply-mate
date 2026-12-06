@@ -1,16 +1,23 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Loader2, RefreshCw, Send, X } from "lucide-react";
+import { Loader2, Paperclip, RefreshCw, Send, X } from "lucide-react";
 import { ApiError, outreachApi } from "../../api/client";
 import type { EmailDraft, MatchedJob } from "../../types/api";
 
 interface OutreachModalProps {
   job: MatchedJob;
   candidateName: string;
+  resumeFilename: string | null;
   onClose: () => void;
   onSent: (jobId: string, message: string) => void;
 }
 
-export function OutreachModal({ job, candidateName, onClose, onSent }: OutreachModalProps) {
+export function OutreachModal({
+  job,
+  candidateName,
+  resumeFilename,
+  onClose,
+  onSent,
+}: OutreachModalProps) {
   const [draft, setDraft] = useState<EmailDraft>({
     job_id: job.job_id,
     recipient_email: job.hr_email ?? "",
@@ -20,6 +27,7 @@ export function OutreachModal({ job, candidateName, onClose, onSent }: OutreachM
   const [drafting, setDrafting] = useState(true);
   const [sending, setSending] = useState(false);
   const [dryRun, setDryRun] = useState(false);
+  const [attachResume, setAttachResume] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   async function generateDraft() {
@@ -49,11 +57,12 @@ export function OutreachModal({ job, candidateName, onClose, onSent }: OutreachM
     setSending(true);
     setError(null);
     try {
-      const res = await outreachApi.send(draft, dryRun);
+      const res = await outreachApi.send(draft, dryRun, attachResume);
+      const attachedText = res.attachment ? ` with ${res.attachment}` : "";
       const label =
         res.status === "dry_run"
-          ? `Dry run completed for ${res.recipient} (marked emailed)`
-          : `Email sent to ${res.recipient}`;
+          ? `Dry run completed for ${res.recipient}${attachedText}`
+          : `Email sent to ${res.recipient}${attachedText}`;
       onSent(job.job_id, label);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to send email.");
@@ -150,6 +159,22 @@ export function OutreachModal({ job, candidateName, onClose, onSent }: OutreachM
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
                 />
               </div>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={attachResume}
+                  disabled={!resumeFilename}
+                  onChange={(e) => setAttachResume(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                />
+                <Paperclip className="h-3.5 w-3.5 text-slate-500" />
+                <span>
+                  {resumeFilename
+                    ? `Attach uploaded resume (${resumeFilename})`
+                    : "No uploaded resume found to attach"}
+                </span>
+              </label>
             </>
           )}
 

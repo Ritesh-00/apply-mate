@@ -29,6 +29,7 @@ function PortalWorkspace() {
     selectedJob,
     setSelectedJobId,
     discovering,
+    autoEmailing,
     updatingStatusId,
     keyword,
     setKeyword,
@@ -36,8 +37,11 @@ function PortalWorkspace() {
     setQuickFilter,
     filters,
     setFilters,
+    autoOutreach,
+    setAutoOutreach,
     loadJobs,
     discoverJobs,
+    runAutoOutreach,
     updateJobStatus,
     markJobStatusLocal,
   } = useJobs(notify);
@@ -94,6 +98,7 @@ function PortalWorkspace() {
               <JobsWorkspace
                 resume={resume}
                 jobs={visibleJobs}
+                allJobs={jobs}
                 selectedJob={selectedJob}
                 onSelectJob={setSelectedJobId}
                 keyword={keyword}
@@ -102,8 +107,12 @@ function PortalWorkspace() {
                 onQuickFilterChange={setQuickFilter}
                 filters={filters}
                 onFiltersChange={setFilters}
+                autoOutreach={autoOutreach}
+                onAutoOutreachChange={setAutoOutreach}
                 onDiscover={() => void discoverJobs()}
+                onAutoEmailNow={() => void runAutoOutreach()}
                 discovering={discovering}
+                autoEmailing={autoEmailing}
                 updatingStatusId={updatingStatusId}
                 onUpdateStatus={(id, status) => void updateJobStatus(id, status)}
                 onOpenOutreach={setOutreachJob}
@@ -142,6 +151,7 @@ function PortalWorkspace() {
         <OutreachModal
           job={outreachJob}
           candidateName={user.full_name}
+          resumeFilename={resume?.filename ?? null}
           onClose={() => setOutreachJob(null)}
           onSent={(jobId, message) => {
             markJobStatusLocal(jobId, "emailed");

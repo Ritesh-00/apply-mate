@@ -22,6 +22,7 @@ class ResumeRepository:
         filename: str,
         raw_text: str,
         analysis: ResumeAnalysis,
+        file_path: str | None = None,
     ) -> str:
         now = datetime.now(UTC)
         doc = {
@@ -29,6 +30,7 @@ class ResumeRepository:
             "filename": filename,
             "raw_text": raw_text,
             "analysis": analysis.model_dump(),
+            "file_path": file_path,
             "created_at": now,
         }
         res = self._col.insert_one(doc)

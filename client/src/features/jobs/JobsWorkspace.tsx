@@ -2,11 +2,12 @@ import type { JobSearchFilters, JobStatus, MatchedJob, ResumeUploadResponse } fr
 import { FilterBar } from "./FilterBar";
 import { JobDetail } from "./JobDetail";
 import { JobList } from "./JobList";
-import type { QuickListFilter } from "./useJobs";
+import type { AutoOutreachSettings, QuickListFilter } from "./useJobs";
 
 interface JobsWorkspaceProps {
   resume: ResumeUploadResponse | null;
   jobs: MatchedJob[];
+  allJobs: MatchedJob[];
   selectedJob: MatchedJob | null;
   onSelectJob: (jobId: string) => void;
   keyword: string;
@@ -15,8 +16,12 @@ interface JobsWorkspaceProps {
   onQuickFilterChange: (next: QuickListFilter) => void;
   filters: JobSearchFilters;
   onFiltersChange: (next: JobSearchFilters) => void;
+  autoOutreach: AutoOutreachSettings;
+  onAutoOutreachChange: (next: AutoOutreachSettings) => void;
   onDiscover: () => void;
+  onAutoEmailNow: () => void;
   discovering: boolean;
+  autoEmailing: boolean;
   updatingStatusId: string | null;
   onUpdateStatus: (jobId: string, status: JobStatus) => void;
   onOpenOutreach: (job: MatchedJob) => void;
@@ -25,6 +30,7 @@ interface JobsWorkspaceProps {
 export function JobsWorkspace({
   resume,
   jobs,
+  allJobs,
   selectedJob,
   onSelectJob,
   keyword,
@@ -33,12 +39,23 @@ export function JobsWorkspace({
   onQuickFilterChange,
   filters,
   onFiltersChange,
+  autoOutreach,
+  onAutoOutreachChange,
   onDiscover,
+  onAutoEmailNow,
   discovering,
+  autoEmailing,
   updatingStatusId,
   onUpdateStatus,
   onOpenOutreach,
 }: JobsWorkspaceProps) {
+  const eligibleEmailCount = allJobs.filter(
+    (j) =>
+      Boolean(j.hr_email) &&
+      (j.status === "new" || j.status === "saved") &&
+      j.match_score >= autoOutreach.minMatchScore,
+  ).length;
+
   return (
     <div className="space-y-4">
       <FilterBar
@@ -46,9 +63,14 @@ export function JobsWorkspace({
         onKeywordChange={onKeywordChange}
         filters={filters}
         onFiltersChange={onFiltersChange}
+        autoOutreach={autoOutreach}
+        onAutoOutreachChange={onAutoOutreachChange}
         onDiscover={onDiscover}
+        onAutoEmailNow={onAutoEmailNow}
         discovering={discovering}
+        autoEmailing={autoEmailing}
         hasResume={Boolean(resume)}
+        eligibleEmailCount={eligibleEmailCount}
       />
 
       {resume && resume.analysis.top_5_roles.length > 0 && (

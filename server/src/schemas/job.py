@@ -2,6 +2,9 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
+JobWorkMode = Literal["remote", "hybrid", "onsite", "unknown"]
+JobEmploymentType = Literal["job", "internship", "unknown"]
+
 
 class JobSearchFilters(BaseModel):
     """User preferences used to filter job discovery."""
@@ -19,8 +22,8 @@ class JobPosting(BaseModel):
     job_title: str
     company_name: str
     location: str = "Not specified"
-    work_mode: Literal["remote", "hybrid", "onsite", "unknown"] = "unknown"
-    employment_type: Literal["job", "internship", "unknown"] = "unknown"
+    work_mode: JobWorkMode = "unknown"
+    employment_type: JobEmploymentType = "unknown"
     salary_range: str | None = None
     description: str
     apply_link: str

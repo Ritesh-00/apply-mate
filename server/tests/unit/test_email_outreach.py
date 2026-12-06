@@ -30,12 +30,24 @@ class TestEmailOutreach(unittest.TestCase):
             patch("src.integrations.email_sender.get_settings", return_value=mock_settings),
             patch("src.integrations.email_sender.smtplib.SMTP") as mock_smtp,
         ):
-            send_email("hr@acme.com", "Application", "Interested in the AI Intern role.")
+            send_email(
+                "hr@acme.com",
+                "Application",
+                "Interested in the AI Intern role.",
+                attachment_bytes=b"%PDF-1.4 fake-resume",
+                attachment_filename="Ritesh_Resume.pdf",
+            )
 
         smtp_instance = mock_smtp.return_value.__enter__.return_value
         smtp_instance.starttls.assert_called_once()
         smtp_instance.login.assert_called_once_with("me@example.com", "secret")
         smtp_instance.send_message.assert_called_once()
+        sent_msg = smtp_instance.send_message.call_args.args[0]
+        attachments = list(sent_msg.iter_attachments())
+        self.assertEqual(len(attachments), 1)
+        self.assertEqual(attachments[0].get_filename(), "Ritesh_Resume.pdf")
+        self.assertEqual(attachments[0].get_content_type(), "application/pdf")
+        self.assertEqual(attachments[0].get_payload(decode=True), b"%PDF-1.4 fake-resume")
 
     def test_draft_job_outreach_missing_job_raises_not_found(self) -> None:
         mock_repo = MagicMock()
@@ -87,10 +99,40 @@ class TestEmailOutreach(unittest.TestCase):
         ):
             draft = draft_job_outreach("user-1", "job-1", candidate_name="Ritesh", job_repo=mock_repo)
 
-        result = send_job_outreach("user-1", draft, dry_run=True, job_repo=mock_repo)
+        with patch(
+            "src.services.email_service.get_latest_resume_file",
+            return_value=("cv.pdf", b"%PDF-1.4 bytes"),
+        ):
+            result = send_job_outreach("user-1", draft, dry_run=True, job_repo=mock_repo)
         self.assertEqual(result["status"], "dry_run")
+        self.assertEqual(result["attachment"], "cv.pdf")
         mock_repo.update_user_job_status.assert_called_once_with(
             user_id="user-1", job_id="job-1", status="emailed"
+        )
+
+    def test_send_job_outreach_attaches_resume_to_live_send(self) -> None:
+        mock_repo = MagicMock()
+        mock_repo.update_user_job_status.return_value = True
+        draft = EmailDraft(
+            job_id="job-1",
+            recipient_email="hr@acme.com",
+            subject="AI Intern Application",
+            body="Hi team, please find my attached resume for the AI Intern role.",
+        )
+
+        with (
+            patch("src.services.email_service.get_latest_resume_file", return_value=("Ritesh.pdf", b"%PDF-1.4 cv")),
+            patch("src.services.email_service.send_email") as mock_send,
+        ):
+            result = send_job_outreach("user-1", draft, dry_run=False, attach_resume=True, job_repo=mock_repo)
+
+        self.assertEqual(result["attachment"], "Ritesh.pdf")
+        mock_send.assert_called_once_with(
+            to_email="hr@acme.com",
+            subject="AI Intern Application",
+            body=draft.body,
+            attachment_bytes=b"%PDF-1.4 cv",
+            attachment_filename="Ritesh.pdf",
         )
 
 

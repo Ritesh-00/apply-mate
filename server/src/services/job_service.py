@@ -4,7 +4,7 @@ from src.core.logging import get_logger
 from src.db.repositories.job_repo import JobRepository, JobStatus
 from src.db.vector_store import search_matching_jobs, upsert_job_embedding
 from src.schemas.job import JobPosting, JobSearchFilters, MatchedJobResponse
-from src.schemas.resume import ResumeAnalysis
+from src.services.email_service import auto_send_outreach_for_jobs
 from src.services.resume_service import get_latest_resume_analysis
 
 logger = get_logger(__name__)
@@ -28,9 +28,13 @@ def discover_and_match_jobs(
     user_id: str,
     filters: JobSearchFilters | None = None,
     max_results_per_role: int = 5,
+    auto_send_emails: bool = False,
+    auto_send_dry_run: bool = False,
+    min_match_score: float = 55.0,
+    max_auto_emails: int = 5,
     job_repo: JobRepository | None = None,
 ) -> list[MatchedJobResponse]:
-    """Discover jobs for a user's latest resume, deduplicate in Mongo, and rank via Chroma."""
+    """Discover jobs for a user's resume, deduplicate in Mongo, rank via Chroma, and optionally auto-email HR."""
     _resume_id, resume_text, analysis = get_latest_resume_analysis(user_id=user_id)
 
     discovered = find_jobs_for_roles(
@@ -44,7 +48,6 @@ def discover_and_match_jobs(
     repo = job_repo or JobRepository()
     stored_pairs: list[tuple[str, JobPosting]] = repo.upsert_jobs(discovered)
 
-    # Index job descriptions in Chroma for semantic ranking
     job_lookup: dict[str, JobPosting] = {}
     for job_id, job in stored_pairs:
         job_lookup[job_id] = job
@@ -55,7 +58,6 @@ def discover_and_match_jobs(
             extra_metadata={"company_name": job.company_name, "work_mode": job.work_mode},
         )
 
-    # Query Chroma to score jobs semantically against the user's resume
     semantic_hits = search_matching_jobs(resume_text=resume_text, k=len(stored_pairs))
     score_by_id: dict[str, float] = {}
     for doc, distance in semantic_hits:
@@ -67,7 +69,7 @@ def discover_and_match_jobs(
     for job_id, job in stored_pairs:
         match_score = score_by_id.get(job_id, 50.0)
         matched_skills, missing_skills = _compute_skill_overlap(analysis.skills, job.description)
-        repo.link_user_job(
+        persisted_status = repo.link_user_job(
             user_id=user_id,
             job_id=job_id,
             match_score=match_score,
@@ -83,11 +85,23 @@ def discover_and_match_jobs(
                 match_score=match_score,
                 matched_skills=matched_skills,
                 missing_skills=missing_skills[:5],
-                status="new",
+                status=persisted_status,
             )
         )
 
     results.sort(key=lambda item: item.match_score, reverse=True)
+
+    if auto_send_emails:
+        results = auto_send_outreach_for_jobs(
+            user_id=user_id,
+            jobs=results,
+            analysis=analysis,
+            min_match_score=min_match_score,
+            max_emails=max_auto_emails,
+            dry_run=auto_send_dry_run,
+            job_repo=repo,
+        )
+
     logger.info("Discovered and ranked %d jobs for user_id=%s", len(results), user_id)
     return results
 

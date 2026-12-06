@@ -48,6 +48,7 @@ class TestAgentLayer(unittest.TestCase):
         extracted = JobPostingList(jobs=[job_a, job_a_dup])
 
         with (
+            patch("src.agent.nodes.job_finder.fetch_jobs_multi_source", return_value=[]),
             patch("src.agent.nodes.job_finder.search_jobs_raw", return_value={"results": []}),
             patch("src.agent.nodes.job_finder.get_llm", return_value=_mock_llm_returning(extracted)),
         ):

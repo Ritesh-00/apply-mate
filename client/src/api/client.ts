@@ -109,9 +109,24 @@ export const resumeApi = {
   },
 };
 
+export interface DiscoverOptions {
+  maxResultsPerRole?: number;
+  autoSendEmails?: boolean;
+  autoSendDryRun?: boolean;
+  minMatchScore?: number;
+  maxAutoEmails?: number;
+}
+
 export const jobsApi = {
-  discover(filters: JobSearchFilters, maxResultsPerRole = 5): Promise<MatchedJob[]> {
-    return apiRequest<MatchedJob[]>(`/jobs/discover?max_results_per_role=${maxResultsPerRole}`, {
+  discover(filters: JobSearchFilters, options: DiscoverOptions = {}): Promise<MatchedJob[]> {
+    const params = new URLSearchParams({
+      max_results_per_role: String(options.maxResultsPerRole ?? 5),
+      auto_send_emails: String(options.autoSendEmails ?? false),
+      auto_send_dry_run: String(options.autoSendDryRun ?? false),
+      min_match_score: String(options.minMatchScore ?? 55),
+      max_auto_emails: String(options.maxAutoEmails ?? 5),
+    });
+    return apiRequest<MatchedJob[]>(`/jobs/discover?${params.toString()}`, {
       method: "POST",
       body: JSON.stringify(filters),
     });
@@ -135,10 +150,21 @@ export const outreachApi = {
       body: JSON.stringify({ job_id: jobId, candidate_name: candidateName }),
     });
   },
-  send(draft: EmailDraft, dryRun: boolean): Promise<OutreachSendResponse> {
+  send(draft: EmailDraft, dryRun: boolean, attachResume = true): Promise<OutreachSendResponse> {
     return apiRequest<OutreachSendResponse>("/outreach/send", {
       method: "POST",
-      body: JSON.stringify({ draft, dry_run: dryRun }),
+      body: JSON.stringify({ draft, dry_run: dryRun, attach_resume: attachResume }),
+    });
+  },
+  autoSend(payload: {
+    min_match_score: number;
+    max_emails: number;
+    dry_run: boolean;
+    attach_resume?: boolean;
+  }): Promise<MatchedJob[]> {
+    return apiRequest<MatchedJob[]>("/outreach/auto-send", {
+      method: "POST",
+      body: JSON.stringify({ attach_resume: true, ...payload }),
     });
   },
 };

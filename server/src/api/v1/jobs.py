@@ -18,12 +18,20 @@ def discover_jobs(
     user_id: str = Depends(get_current_user_id),
     filters: JobSearchFilters | None = None,
     max_results_per_role: int = Query(default=5, ge=1, le=10),
+    auto_send_emails: bool = Query(default=False),
+    auto_send_dry_run: bool = Query(default=False),
+    min_match_score: float = Query(default=55.0, ge=0.0, le=100.0),
+    max_auto_emails: int = Query(default=5, ge=1, le=10),
 ) -> list[MatchedJobResponse]:
-    """Discover, deduplicate, and semantically rank jobs for the authenticated user's resume."""
+    """Discover, deduplicate, semantically rank jobs, and optionally auto-send HR outreach."""
     return discover_and_match_jobs(
         user_id=user_id,
         filters=filters,
         max_results_per_role=max_results_per_role,
+        auto_send_emails=auto_send_emails,
+        auto_send_dry_run=auto_send_dry_run,
+        min_match_score=min_match_score,
+        max_auto_emails=max_auto_emails,
     )
 
 

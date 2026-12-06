@@ -121,6 +121,36 @@ class TestApiV1(unittest.TestCase):
         self.assertEqual(send_resp.status_code, 200)
         self.assertEqual(send_resp.json()["status"], "dry_run")
 
+        with (
+            patch("src.api.v1.outreach.JobRepository") as mock_repo_cls,
+            patch("src.api.v1.outreach.get_latest_resume_analysis", return_value=("r1", "raw", ResumeAnalysis(
+                top_5_roles=["AI Intern", "Backend Intern", "Python Dev"],
+                skills=["Python"],
+                experience_level="intern",
+                summary="Student",
+                improvements=[],
+            ))),
+            patch("src.api.v1.outreach.auto_send_outreach_for_jobs", return_value=[]),
+        ):
+            mock_repo_cls.return_value.list_user_jobs.return_value = [
+                {
+                    "job_id": "job-1",
+                    "job_title": "AI Intern",
+                    "company_name": "Acme",
+                    "description": "Build agents",
+                    "apply_link": "https://acme.com/1",
+                    "hr_email": "hr@acme.com",
+                    "match_score": 80.0,
+                    "status": "new",
+                }
+            ]
+            auto_resp = self.client.post(
+                "/api/v1/outreach/auto-send",
+                headers=self.auth_headers,
+                json={"min_match_score": 55, "max_emails": 5, "dry_run": True},
+            )
+        self.assertEqual(auto_resp.status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()
